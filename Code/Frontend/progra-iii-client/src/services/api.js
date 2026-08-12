@@ -43,7 +43,6 @@ export const entregasAPI = {
   getByTarea:       (tareaId)       => api.get(`/entregas/tarea/${tareaId}`),
   getNota:          (id)            => api.get(`/entregas/${id}/nota`),
   create:           (data)          => api.post('/entregas', data),
-  cambiarEstado:    (id, estado)    => api.put(`/entregas/${id}/estado`, { nuevoEstado: estado }),
   filtrar:          (estId, curId, est) => {
     let params = [];
     if (estId) params.push(`estudianteId=${estId}`);
@@ -53,18 +52,17 @@ export const entregasAPI = {
   }
 };
 
+// ─── MATRÍCULA ────────────────────────────────────────────────────────
+export const matriculaAPI = {
+  getCursosPorEstudiante: (estId) => api.get(`/matricula/estudiante/${estId}`),
+  getEstudiantesPorCurso: (cursoId) => api.get(`/matricula/curso/${cursoId}`),
+};
+
 // ─── CUMPLIMIENTO (Módulo 2) ──────────────────────────────────────────
 export const cumplimientoAPI = {
   getAvanceIndividual: (estId, cursoId) => api.get(`/cumplimiento/estudiante/${estId}/curso/${cursoId}`),
   getComparativa:      (cursoId)        => api.get(`/cumplimiento/curso/${cursoId}`),
   getRiesgo:           (cursoId)        => api.get(`/cumplimiento/riesgo/${cursoId}`),
-};
-
-// ─── REENVÍOS (Módulo 3) ─────────────────────────────────────────────
-export const reenviosAPI = {
-  puedeReenviar:  (estId, tareaId)             => api.get(`/reenvios/puede/${estId}/${tareaId}`),
-  reenviar:       (estId, tareaId, nuevoPuntaje) => api.post(`/reenvios/${estId}/${tareaId}`, { nuevoPuntaje }),
-  getHistorial:   (estId, tareaId)             => api.get(`/reenvios/historial/${estId}/${tareaId}`),
 };
 
 export default api;

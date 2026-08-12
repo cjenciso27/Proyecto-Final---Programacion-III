@@ -3,6 +3,7 @@ using PrograIIISolucion.Logica;
 var builder = WebApplication.CreateBuilder(args);
 
 // ─── SERVICIOS ────────────────────────────────────────────────────────────────
+builder.Services.AddSingleton<IMatriculaSystem, MatriculaSystem>();
 builder.Services.AddScoped<IEstudianteSystem, EstudianteSystem>();
 builder.Services.AddScoped<ICursoTareaSystem, CursoTareaSystem>();
 builder.Services.AddScoped<IEntregaSystem, EntregaSystem>();

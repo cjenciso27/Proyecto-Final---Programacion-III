@@ -13,15 +13,18 @@ namespace PrograIIISolucion.Logica
         private readonly IEstudianteSystem  _estudianteSystem;
         private readonly ICursoTareaSystem  _cursoTareaSystem;
         private readonly IEntregaSystem     _entregaSystem;
+        private readonly IMatriculaSystem   _matriculaSystem;
 
         public CumplimientoSystem(
             IEstudianteSystem  estudianteSystem,
             ICursoTareaSystem  cursoTareaSystem,
-            IEntregaSystem     entregaSystem)
+            IEntregaSystem     entregaSystem,
+            IMatriculaSystem   matriculaSystem)
         {
             _estudianteSystem = estudianteSystem;
             _cursoTareaSystem = cursoTareaSystem;
             _entregaSystem    = entregaSystem;
+            _matriculaSystem  = matriculaSystem;
         }
 
         // ─── MÓDULO 2: AVANCE INDIVIDUAL ─────────────────────────────────────────
@@ -86,12 +89,13 @@ namespace PrograIIISolucion.Logica
 
         public IEnumerable<AvanceEstudiante> CalcularAvanceCurso(int cursoId)
         {
-            var estudiantes = _estudianteSystem.ObtenerTodos();
+            // Solo incluir estudiantes matriculados en este curso
+            var estudianteIdsMatriculados = _matriculaSystem.ObtenerEstudianteIdsPorCurso(cursoId);
             var avances = new List<AvanceEstudiante>();
             
-            foreach (var est in estudiantes)
+            foreach (var estId in estudianteIdsMatriculados)
             {
-                var avance = CalcularAvanceEstudiante(est.Id, cursoId);
+                var avance = CalcularAvanceEstudiante(estId, cursoId);
                 if (avance != null)
                 {
                     avances.Add(avance);

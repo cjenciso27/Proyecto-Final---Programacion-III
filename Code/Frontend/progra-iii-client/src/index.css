@@ -521,6 +521,9 @@ tr:hover td {
   padding: 32px;
   width: 100%;
   max-width: 500px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
   box-shadow: var(--shadow-lg);
   animation: slideUp 0.2s ease;
 }

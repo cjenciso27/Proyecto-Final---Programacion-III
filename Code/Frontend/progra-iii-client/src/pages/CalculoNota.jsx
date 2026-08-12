@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { estudiantesAPI, tareasAPI, cursosAPI, entregasAPI } from '../services/api';
+import { estudiantesAPI, tareasAPI, cursosAPI, entregasAPI, matriculaAPI } from '../services/api';
 import { NotaComparacion, EstadoBadge, LoadingSpinner } from '../components/UI';
 
 export default function CalculoNota() {
@@ -7,6 +7,7 @@ export default function CalculoNota() {
   const [cursos,      setCursos]      = useState([]);
   const [tareas,      setTareas]      = useState([]);
   const [entregas,    setEntregas]    = useState([]);
+  const [cursosDisponibles, setCursosDisponibles] = useState([]);
 
   // Formulario (Lab1: idEstudiante, curso, notaOriginal, diasAtraso)
   const [form, setForm] = useState({
@@ -31,12 +32,29 @@ export default function CalculoNota() {
     ]).then(([est, cur, tar, ent]) => {
       setEstudiantes(est.data);
       setCursos(cur.data);
+      setCursosDisponibles(cur.data);
       setTareas(tar.data);
       setEntregas(ent.data);
     });
   };
 
   useEffect(() => { cargarDatos(); }, []);
+
+  // Filtrar cursos según matrícula del estudiante seleccionado
+  useEffect(() => {
+    if (form.estudianteId) {
+      matriculaAPI.getCursosPorEstudiante(form.estudianteId).then(res => {
+        const cursoIds = res.data;
+        const filtrados = cursos.filter(c => cursoIds.includes(c.id));
+        setCursosDisponibles(filtrados);
+        if (!cursoIds.includes(parseInt(form.cursoId))) {
+          setForm(f => ({ ...f, cursoId: '', tareaId: '' }));
+        }
+      }).catch(() => setCursosDisponibles(cursos));
+    } else {
+      setCursosDisponibles(cursos);
+    }
+  }, [form.estudianteId, cursos]);
 
   const tareasFiltradas = form.cursoId
     ? tareas.filter(t => String(t.cursoId) === form.cursoId)
@@ -129,7 +147,7 @@ export default function CalculoNota() {
   const fmtFecha = (d) => {
     if (!d) return '—';
     const dt = new Date(d);
-    return `${String(dt.getDate()).padStart(2, '0')}-${String(dt.getMonth() + 1).padStart(2, '0')}-${dt.getFullYear()}`;
+    return `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`;
   };
 
   // Entregas solo de estudiantes activos
@@ -169,12 +187,14 @@ export default function CalculoNota() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Curso</label>
+              <label className="form-label">
+                Curso {form.estudianteId && <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>(solo cursos matriculados)</span>}
+              </label>
               <select className="form-select"
                 value={form.cursoId}
                 onChange={e => { set('cursoId', e.target.value); set('tareaId', ''); }}>
                 <option value="">Todos los cursos</option>
-                {cursos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                {cursosDisponibles.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </select>
             </div>
 

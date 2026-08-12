@@ -6,7 +6,5 @@ public enum EstadoEntrega
     Entregada = 1,
     Atrasada  = 2,
     Rechazada = 3,
-    Corregida = 4,
-    Reenviada = 5,
-    Aprobada  = 6
+    Aprobada  = 4
 }

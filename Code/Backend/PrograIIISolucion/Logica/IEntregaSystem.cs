@@ -10,7 +10,6 @@ namespace PrograIIISolucion.Logica
         List<Entrega>   ObtenerPorTarea(int tareaId);
         Entrega         CrearEntrega(int tareaId, int estudianteId, double puntaje);
         NotaResultado?  CalcularNotaFinal(int entregaId);
-        (bool exito, string mensaje) CambiarEstado(int entregaId, EstadoEntrega nuevoEstado);
 
         IEnumerable<Entrega> FiltrarEntregas(int? estudianteId, int? cursoId, EstadoEntrega? estado);
     }
@@ -24,7 +23,6 @@ namespace PrograIIISolucion.Logica
         public const double PuntajeMinimo      = 0.0;
 
         private static int _nextEntregaId = 15;
-        private static int _nextHistorialId = 10;
         private static List<Entrega> _entregas = InicializarEntregas();
 
         private readonly ICursoTareaSystem _cursoTareaSystem;
@@ -44,40 +42,33 @@ namespace PrograIIISolucion.Logica
             int id       = 1;
 
             // Charlie – buen rendimiento
-            entregas.Add(Crear(id++, 1, 1, hoy.AddDays(-10), 90, EstadoEntrega.Aprobada,  0));
-            entregas.Add(Crear(id++, 2, 1, hoy.AddDays(-1),  75, EstadoEntrega.Atrasada,  0));
+            entregas.Add(Crear(id++, 1, 1, hoy.AddDays(-10), 90, EstadoEntrega.Entregada));
+            entregas.Add(Crear(id++, 2, 1, hoy.AddDays(-1),  75, EstadoEntrega.Atrasada));
 
-            // Jorge – rendimiento medio, con reenvío
-            var e3 = Crear(id++, 1, 2, hoy.AddDays(-9), 55, EstadoEntrega.Reenviada, 1);
-            e3.Historial.Add(new HistorialEntrega { Id = 1, EntregaId = e3.Id, Fecha = hoy.AddDays(-12), EstadoAnterior = EstadoEntrega.Pendiente, EstadoNuevo = EstadoEntrega.Atrasada,  Descripcion = "Primera entrega con atraso",    PuntajeRegistrado = 40, IntentosAlMomento = 0 });
-            e3.Historial.Add(new HistorialEntrega { Id = 2, EntregaId = e3.Id, Fecha = hoy.AddDays(-9),  EstadoAnterior = EstadoEntrega.Atrasada,  EstadoNuevo = EstadoEntrega.Reenviada, Descripcion = "Reenvío con correcciones",      PuntajeRegistrado = 55, IntentosAlMomento = 1 });
-            entregas.Add(e3);
-            entregas.Add(Crear(id++, 2, 2, hoy.AddDays(-4), 68, EstadoEntrega.Atrasada, 0));
+            // Jorge – rendimiento medio
+            entregas.Add(Crear(id++, 1, 2, hoy.AddDays(-9), 55, EstadoEntrega.Atrasada));
+            entregas.Add(Crear(id++, 2, 2, hoy.AddDays(-4), 68, EstadoEntrega.Atrasada));
 
             // Jean – bajo rendimiento
-            entregas.Add(Crear(id++, 1, 3, hoy.AddDays(-5), 40, EstadoEntrega.Rechazada, 0));
+            entregas.Add(Crear(id++, 1, 3, hoy.AddDays(-5), 40, EstadoEntrega.Atrasada));
 
             // Jaime – rendimiento alto
-            entregas.Add(Crear(id++, 1, 4, hoy.AddDays(-10), 95, EstadoEntrega.Aprobada, 0));
-            entregas.Add(Crear(id++, 2, 4, hoy.AddDays(-3),  88, EstadoEntrega.Aprobada, 0));
+            entregas.Add(Crear(id++, 1, 4, hoy.AddDays(-10), 95, EstadoEntrega.Entregada));
+            entregas.Add(Crear(id++, 2, 4, hoy.AddDays(-3),  88, EstadoEntrega.Entregada));
 
             // Jostyn – rendimiento medio-alto
-            entregas.Add(Crear(id++, 1, 5, hoy.AddDays(-10), 78, EstadoEntrega.Aprobada, 0));
-            entregas.Add(Crear(id++, 2, 5, hoy.AddDays(-2),  72, EstadoEntrega.Atrasada, 0));
+            entregas.Add(Crear(id++, 1, 5, hoy.AddDays(-10), 78, EstadoEntrega.Entregada));
+            entregas.Add(Crear(id++, 2, 5, hoy.AddDays(-2),  72, EstadoEntrega.Atrasada));
 
-            // Jose – con 2 reenvíos
-            var e10 = Crear(id++, 1, 6, hoy.AddDays(-8), 65, EstadoEntrega.Reenviada, 2);
-            e10.Historial.Add(new HistorialEntrega { Id = 3, EntregaId = e10.Id, Fecha = hoy.AddDays(-12), EstadoAnterior = EstadoEntrega.Pendiente,  EstadoNuevo = EstadoEntrega.Atrasada,  Descripcion = "Entrega inicial con muchos errores", PuntajeRegistrado = 30, IntentosAlMomento = 0 });
-            e10.Historial.Add(new HistorialEntrega { Id = 4, EntregaId = e10.Id, Fecha = hoy.AddDays(-10), EstadoAnterior = EstadoEntrega.Atrasada,   EstadoNuevo = EstadoEntrega.Reenviada, Descripcion = "Primer reenvío",                    PuntajeRegistrado = 50, IntentosAlMomento = 1 });
-            e10.Historial.Add(new HistorialEntrega { Id = 5, EntregaId = e10.Id, Fecha = hoy.AddDays(-8),  EstadoAnterior = EstadoEntrega.Reenviada,  EstadoNuevo = EstadoEntrega.Reenviada, Descripcion = "Segundo reenvío con mejoras",       PuntajeRegistrado = 65, IntentosAlMomento = 2 });
-            entregas.Add(e10);
+            // Jose – bajo rendimiento
+            entregas.Add(Crear(id++, 1, 6, hoy.AddDays(-8), 65, EstadoEntrega.Atrasada));
 
             // Fabian – sin entregas (caso de riesgo)
             return entregas;
         }
 
         private static Entrega Crear(int id, int tareaId, int estudianteId,
-            DateTime fechaEntrega, double puntaje, EstadoEntrega estado, int intentos) =>
+            DateTime fechaEntrega, double puntaje, EstadoEntrega estado) =>
             new Entrega
             {
                 Id               = id,
@@ -86,9 +77,7 @@ namespace PrograIIISolucion.Logica
                 FechaEntrega     = fechaEntrega,
                 PuntajeObtenido  = puntaje,
                 NotaFinal        = puntaje,
-                Estado           = estado,
-                Intentos         = intentos,
-                Historial        = new List<HistorialEntrega>()
+                Estado           = estado
             };
 
         // ─── OPERACIONES CRUD ────────────────────────────────────────────────────
@@ -127,13 +116,8 @@ namespace PrograIIISolucion.Logica
                 FechaEntrega    = ahora,
                 PuntajeObtenido = puntaje,
                 NotaFinal       = notaFinal,
-                Estado          = estado,
-                Intentos        = 0,
-                Historial       = new List<HistorialEntrega>()
+                Estado          = estado
             };
-
-            RegistrarHistorial(nueva, EstadoEntrega.Pendiente, estado,
-                $"Entrega inicial. Días de atraso: {diasAtraso}", puntaje);
 
             _entregas.Add(nueva);
             return nueva;
@@ -182,57 +166,6 @@ namespace PrograIIISolucion.Logica
             };
         }
 
-        // ─── MÓDULO 1: TRANSICIONES DE ESTADO ────────────────────────────────────
-
-        public (bool exito, string mensaje) CambiarEstado(int entregaId, EstadoEntrega nuevoEstado)
-        {
-            var entrega = _entregas.FirstOrDefault(e => e.Id == entregaId);
-            if (entrega is null) return (false, "Entrega no encontrada.");
-
-            bool esValida = EsTransicionValida(entrega.Estado, nuevoEstado);
-            if (!esValida)
-                return (false, $"Transición inválida: {entrega.Estado} → {nuevoEstado}. Operación no permitida.");
-
-            var estadoAnterior = entrega.Estado;
-            entrega.Estado     = nuevoEstado;
-
-            RegistrarHistorial(entrega, estadoAnterior, nuevoEstado,
-                $"Cambio manual de estado a '{nuevoEstado}'", entrega.PuntajeObtenido);
-
-            return (true, $"Estado actualizado: {estadoAnterior} → {nuevoEstado}");
-        }
-
-        private static bool EsTransicionValida(EstadoEntrega actual, EstadoEntrega nuevo) =>
-            (actual, nuevo) switch
-            {
-                (EstadoEntrega.Pendiente, EstadoEntrega.Entregada) => true,
-                (EstadoEntrega.Pendiente, EstadoEntrega.Atrasada)  => true,
-                (EstadoEntrega.Entregada, EstadoEntrega.Aprobada)  => true,
-                (EstadoEntrega.Entregada, EstadoEntrega.Rechazada) => true,
-                (EstadoEntrega.Atrasada,  EstadoEntrega.Aprobada)  => true,
-                (EstadoEntrega.Atrasada,  EstadoEntrega.Rechazada) => true,
-                _                                                  => false
-            };
-
-        private static void RegistrarHistorial(Entrega entrega,
-            EstadoEntrega anterior, EstadoEntrega nuevo,
-            string descripcion, double puntaje)
-        {
-            int nextId = _nextHistorialId++;
-
-            entrega.Historial.Add(new HistorialEntrega
-            {
-                Id                = nextId,
-                EntregaId         = entrega.Id,
-                Fecha             = DateTime.Now,
-                EstadoAnterior    = anterior,
-                EstadoNuevo       = nuevo,
-                Descripcion       = descripcion,
-                PuntajeRegistrado = puntaje,
-                IntentosAlMomento = entrega.Intentos
-            });
-        }
-
         public IEnumerable<Entrega> FiltrarEntregas(int? estudianteId, int? cursoId, EstadoEntrega? estado)
         {
             var query = _entregas.AsEnumerable();
@@ -276,12 +209,6 @@ namespace PrograIIISolucion.Logica
                     int diasAtraso = CalcularDiasAtraso(tarea.FechaLimite, entrega.FechaEntrega);
                     double penalizacion = CalcularPuntosPenalizacion(diasAtraso);
                     
-                    // Aplicar penalización extra si hay reenvíos
-                    if (entrega.Intentos > 0)
-                    {
-                        penalizacion += (entrega.Intentos * 2.0); // 2 puntos menos por cada reenvío extra
-                    }
-
                     entrega.NotaFinal = Math.Max(0, entrega.PuntajeObtenido - penalizacion);
                 }
             }

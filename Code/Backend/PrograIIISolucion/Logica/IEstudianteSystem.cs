@@ -6,14 +6,20 @@ namespace PrograIIISolucion.Logica
     {
         List<Estudiante> ObtenerTodos();
         Estudiante? ObtenerPorId(int id);
-        Estudiante Crear(string nombre, string email, string carrera);
-        bool Actualizar(int id, string nombre, string email, string carrera);
+        Estudiante Crear(string nombre, string email, string carrera, List<int> cursoIds);
+        bool Actualizar(int id, string nombre, string email, string carrera, List<int> cursoIds);
         bool Eliminar(int id);
     }
 
     public class EstudianteSystem : IEstudianteSystem
     {
         private static int _nextId = 8;
+        private readonly IMatriculaSystem _matriculaSystem;
+
+        public EstudianteSystem(IMatriculaSystem matriculaSystem)
+        {
+            _matriculaSystem = matriculaSystem;
+        }
         
         private static List<Estudiante> _estudiantes = new List<Estudiante>
         {
@@ -31,10 +37,13 @@ namespace PrograIIISolucion.Logica
         public Estudiante? ObtenerPorId(int id) =>
             _estudiantes.FirstOrDefault(e => e.Id == id);
 
-        public Estudiante Crear(string nombre, string email, string carrera)
+        public Estudiante Crear(string nombre, string email, string carrera, List<int> cursoIds)
         {
             if (_estudiantes.Any(e => e.Email.Equals(email, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("Ya existe un estudiante con ese email.");
+
+            if (cursoIds == null || cursoIds.Count == 0)
+                throw new InvalidOperationException("Debe seleccionar al menos un curso para matricular al estudiante.");
 
             var nuevo = new Estudiante
             {
@@ -44,16 +53,28 @@ namespace PrograIIISolucion.Logica
                 Carrera = carrera
             };
             _estudiantes.Add(nuevo);
+
+            // Matricular en los cursos seleccionados
+            _matriculaSystem.MatricularEstudianteEnCursos(nuevo.Id, cursoIds);
+
             return nuevo;
         }
 
-        public bool Actualizar(int id, string nombre, string email, string carrera)
+        public bool Actualizar(int id, string nombre, string email, string carrera, List<int> cursoIds)
         {
             var est = _estudiantes.FirstOrDefault(e => e.Id == id);
             if (est is null) return false;
+
+            if (cursoIds == null || cursoIds.Count == 0)
+                throw new InvalidOperationException("Debe seleccionar al menos un curso para matricular al estudiante.");
+
             est.Nombre  = nombre;
             est.Email   = email;
             est.Carrera = carrera;
+
+            _matriculaSystem.EliminarMatriculasPorEstudiante(id);
+            _matriculaSystem.MatricularEstudianteEnCursos(id, cursoIds);
+
             return true;
         }
 
@@ -62,6 +83,8 @@ namespace PrograIIISolucion.Logica
             var est = _estudiantes.FirstOrDefault(e => e.Id == id);
             if (est is null) return false;
             _estudiantes.Remove(est);
+            // Limpiar matrículas del estudiante eliminado
+            _matriculaSystem.EliminarMatriculasPorEstudiante(id);
             return true;
         }
     }

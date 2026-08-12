@@ -8,10 +8,12 @@ namespace PrograIII.API.Controllers;
 public class CursosController : ControllerBase
 {
     private readonly ICursoTareaSystem _cursoTareaSystem;
+    private readonly IMatriculaSystem  _matriculaSystem;
 
-    public CursosController(ICursoTareaSystem cursoTareaSystem)
+    public CursosController(ICursoTareaSystem cursoTareaSystem, IMatriculaSystem matriculaSystem)
     {
         _cursoTareaSystem = cursoTareaSystem;
+        _matriculaSystem  = matriculaSystem;
     }
 
     [HttpGet]
@@ -28,6 +30,13 @@ public class CursosController : ControllerBase
     public IActionResult Create([FromBody] CrearCursoDto dto)
     {
         var nuevo = _cursoTareaSystem.CrearCurso(dto.Nombre, dto.Descripcion, dto.CreditosMax, dto.TotalTareasProyectadas);
+        
+        // Si se enviaron estudiantes para matricular, hacerlo
+        if (dto.EstudianteIds != null && dto.EstudianteIds.Count > 0)
+        {
+            _matriculaSystem.MatricularEstudiantesEnCurso(nuevo.Id, dto.EstudianteIds);
+        }
+        
         return CreatedAtAction(nameof(GetById), new { id = nuevo.Id }, nuevo);
     }
 
@@ -35,7 +44,15 @@ public class CursosController : ControllerBase
     public IActionResult Update(int id, [FromBody] CrearCursoDto dto)
     {
         bool ok = _cursoTareaSystem.ActualizarCurso(id, dto.Nombre, dto.Descripcion, dto.CreditosMax, dto.TotalTareasProyectadas);
-        return ok ? NoContent() : NotFound($"Curso {id} no encontrado.");
+        if (!ok) return NotFound($"Curso {id} no encontrado.");
+
+        if (dto.EstudianteIds != null)
+        {
+            _matriculaSystem.EliminarMatriculasPorCurso(id);
+            _matriculaSystem.MatricularEstudiantesEnCurso(id, dto.EstudianteIds);
+        }
+
+        return NoContent();
     }
 
     [HttpDelete("{id}")]
@@ -102,7 +119,7 @@ public class TareasController : ControllerBase
     }
 }
 
-public record CrearCursoDto(string Nombre, string Descripcion, int CreditosMax, int TotalTareasProyectadas);
+public record CrearCursoDto(string Nombre, string Descripcion, int CreditosMax, int TotalTareasProyectadas, List<int>? EstudianteIds = null);
 public record CrearTareaDto(int CursoId, string Titulo, string Descripcion,
                             DateTime FechaLimite, double PuntajeMaximo, double PorcentajeCurso);
 public record ActualizarTareaDto(string Titulo, string Descripcion,

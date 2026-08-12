@@ -1,16 +1,15 @@
 // ─── BADGE DE ESTADO DE ENTREGA ──────────────────────────────────────
 export function EstadoBadge({ estado }) {
+  // Enums mapped to integers: 1 = Entregada, 2 = Atrasada.
+  // We keep string matching for flexibility just in case.
   const map = {
-    Aprobada:  { cls: 'badge-aprobada',  icon: '✅' },
-    Entregada: { cls: 'badge-entregada', icon: '📬' },
-    Atrasada:  { cls: 'badge-atrasada',  icon: '⏰' },
-    Rechazada: { cls: 'badge-rechazada', icon: '❌' },
-    Reenviada: { cls: 'badge-reenviada', icon: '🔄' },
-    Corregida: { cls: 'badge-corregida', icon: '✏️' },
-    Pendiente: { cls: 'badge-pendiente', icon: '⏳' },
+    1: { cls: 'badge-entregada', icon: '📬', name: 'Entregada' },
+    2: { cls: 'badge-atrasada',  icon: '⏰', name: 'Atrasada' },
+    Entregada: { cls: 'badge-entregada', icon: '📬', name: 'Entregada' },
+    Atrasada:  { cls: 'badge-atrasada',  icon: '⏰', name: 'Atrasada' },
   };
-  const { cls, icon } = map[estado] ?? { cls: 'badge-pendiente', icon: '❓' };
-  return <span className={`badge ${cls}`}>{icon} {estado}</span>;
+  const { cls, icon, name } = map[estado] ?? { cls: 'badge-pendiente', icon: '❓', name: estado };
+  return <span className={`badge ${cls}`}>{icon} {name}</span>;
 }
 
 // ─── BADGE DE NIVEL DE RIESGO ─────────────────────────────────────────
@@ -50,9 +49,13 @@ export function Modal({ title, children, onClose, footer }) {
   return (
     <div className="modal-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal">
-        <h3 className="modal-title">{title}</h3>
-        {children}
-        {footer && <div className="modal-footer">{footer}</div>}
+        <h3 className="modal-title" style={{ flexShrink: 0 }}>{title}</h3>
+        <div style={{ flex: 1, overflowY: 'auto', paddingRight: '8px', margin: '0 -8px' }}>
+          <div style={{ padding: '0 8px' }}>
+            {children}
+          </div>
+        </div>
+        {footer && <div className="modal-footer" style={{ flexShrink: 0, marginTop: '24px' }}>{footer}</div>}
       </div>
     </div>
   );

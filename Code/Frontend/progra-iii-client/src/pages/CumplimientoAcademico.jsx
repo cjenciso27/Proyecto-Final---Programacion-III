@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
-import { cumplimientoAPI, cursosAPI, estudiantesAPI } from '../services/api';
+import { cumplimientoAPI, cursosAPI, estudiantesAPI, matriculaAPI, tareasAPI } from '../services/api';
+import Swal from 'sweetalert2';
 import { LoadingSpinner, ProgressBar } from '../components/UI';
 
 export default function CumplimientoAcademico() {
   const [cursos,      setCursos]      = useState([]);
   const [estudiantes, setEstudiantes] = useState([]);
+  const [tareas,      setTareas]      = useState([]);
 
   const [form, setForm] = useState({
     estudianteId: '',
@@ -16,17 +18,61 @@ export default function CumplimientoAcademico() {
   const [avanceCur,  setAvanceCur]  = useState([]);
   const [loading,    setLoading]    = useState(false);
 
+  // Cursos filtrados por matrícula del estudiante seleccionado
+  const [cursosDisponibles, setCursosDisponibles] = useState([]);
+
   useEffect(() => {
-    Promise.all([cursosAPI.getAll(), estudiantesAPI.getAll()]).then(([c, e]) => {
+    Promise.all([cursosAPI.getAll(), estudiantesAPI.getAll(), tareasAPI.getAll()]).then(([c, e, t]) => {
       setCursos(c.data);
       setEstudiantes(e.data);
-      if (c.data.length > 0) setForm(f => ({ ...f, cursoId: String(c.data[0].id) }));
+      setCursosDisponibles(c.data);
+      setTareas(t.data);
     });
   }, []);
+
+  // Cuando cambia el estudiante, filtrar cursos por matrícula
+  useEffect(() => {
+    if (form.estudianteId) {
+      matriculaAPI.getCursosPorEstudiante(form.estudianteId).then(res => {
+        const cursoIds = res.data;
+        const filtrados = cursos.filter(c => cursoIds.includes(c.id));
+        setCursosDisponibles(filtrados);
+        // Si el curso seleccionado no está en la lista, resetear
+        if (!cursoIds.includes(parseInt(form.cursoId))) {
+          setForm(f => ({ ...f, cursoId: filtrados.length > 0 ? String(filtrados[0].id) : '' }));
+        }
+      }).catch(() => setCursosDisponibles(cursos));
+    } else {
+      setCursosDisponibles(cursos);
+    }
+  }, [form.estudianteId, cursos]);
 
   const handleRegistrar = async (e) => {
     e.preventDefault();
     if (!form.cursoId) return; // estudiante es opcional ahora
+
+    const cursoSeleccionado = cursos.find(c => c.id === parseInt(form.cursoId));
+
+    try {
+      // 1) Verificar si el curso tiene estudiantes matriculados
+      const resEstudiantes = await matriculaAPI.getEstudiantesPorCurso(form.cursoId);
+      if (!resEstudiantes.data || resEstudiantes.data.length === 0) {
+        Swal.fire('Atención', `El curso ${cursoSeleccionado?.nombre || `#${form.cursoId}`} no tiene estudiantes matriculados`, 'warning');
+        return;
+      }
+    } catch (err) {
+      Swal.fire('Error', 'No se pudo verificar la matrícula del curso', 'error');
+      return;
+    }
+
+    // 2) Verificar si el curso tiene tareas asignadas
+    const tareasDelCurso = tareas.filter(t => t.cursoId === parseInt(form.cursoId));
+    
+    if (tareasDelCurso.length === 0) {
+      Swal.fire('Atención', `El curso ${cursoSeleccionado?.nombre || `#${form.cursoId}`} no tiene tareas asignadas`, 'warning');
+      return;
+    }
+
     setLoading(true);
     setAvanceInd(null);
     setAvanceCur([]);
@@ -47,6 +93,7 @@ export default function CumplimientoAcademico() {
 
   const handleLimpiar = () => {
     setForm(f => ({ ...f, estudianteId: '', cursoId: cursos.length > 0 ? String(cursos[0].id) : '' }));
+    setCursosDisponibles(cursos);
     setAvanceInd(null);
     setAvanceCur([]);
   };
@@ -75,11 +122,13 @@ export default function CumplimientoAcademico() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Curso</label>
+              <label className="form-label">
+                Curso {form.estudianteId && <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>(solo cursos matriculados)</span>}
+              </label>
               <select className="form-select" required
                 value={form.cursoId} onChange={e => setForm(f => ({ ...f, cursoId: e.target.value }))}>
                 <option value="">Seleccione un curso…</option>
-                {cursos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                {cursosDisponibles.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </select>
             </div>
 
@@ -155,7 +204,7 @@ export default function CumplimientoAcademico() {
                         <tr key={d.tareaId}>
                           <td style={{ fontWeight: 600 }}>{d.tituloTarea}</td>
                           <td><span className={`badge badge-${d.estado.toLowerCase()}`}>{d.estado}</span></td>
-                          <td className="text-sm">{new Date(d.fechaEntrega).toLocaleDateString('es-CR')}</td>
+                          <td className="text-sm">{fmtFecha(d.fechaEntrega)}</td>
                           <td style={{ fontWeight: 800 }}>{d.puntaje} / 100</td>
                         </tr>
                       ))}

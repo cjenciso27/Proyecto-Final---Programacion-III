@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
-import { entregasAPI, estudiantesAPI, tareasAPI } from '../services/api';
+import { entregasAPI, estudiantesAPI, tareasAPI, cursosAPI, matriculaAPI } from '../services/api';
 import { LoadingSpinner, EstadoBadge, EmptyState } from '../components/UI';
-import { cursosAPI } from '../services/api';
 import Swal from 'sweetalert2';
 
 export default function Entregas() {
@@ -15,6 +14,10 @@ export default function Entregas() {
   const [filtroEstd,  setFiltroEstd]  = useState('');
   const [cursos,      setCursos]      = useState([]);
   const [form,        setForm]        = useState({ estudianteId: '', tareaId: '', puntajeObtenido: '' });
+
+  // Cursos y tareas filtrados por matrícula
+  const [cursosMatriculados, setCursosMatriculados] = useState([]);
+  const [tareasDisponibles,  setTareasDisponibles]  = useState([]);
 
   const cargar = () => {
     setLoading(true);
@@ -35,6 +38,41 @@ export default function Entregas() {
   };
 
   useEffect(() => { cargar(); }, []);
+
+  // Cuando cambia el estudiante seleccionado en el form, cargar sus cursos matriculados
+  useEffect(() => {
+    if (form.estudianteId) {
+      matriculaAPI.getCursosPorEstudiante(form.estudianteId).then(res => {
+        const cursoIds = res.data; // array de IDs
+        const cursosDelEst = cursos.filter(c => cursoIds.includes(c.id));
+        setCursosMatriculados(cursosDelEst);
+        // Filtrar tareas a solo las de esos cursos
+        const tareasDelEst = tareas.filter(t => cursoIds.includes(t.cursoId));
+        setTareasDisponibles(tareasDelEst);
+        // Resetear tarea seleccionada si no está en la lista
+        setForm(f => ({ ...f, tareaId: '' }));
+      }).catch(() => {
+        setCursosMatriculados(cursos);
+        setTareasDisponibles(tareas);
+      });
+    } else {
+      setCursosMatriculados(cursos);
+      setTareasDisponibles(tareas);
+    }
+  }, [form.estudianteId, cursos, tareas]);
+
+  // Filtro de cursos del dropdown por matrícula del estudiante seleccionado en los filtros
+  const [cursosFiltro, setCursosFiltro] = useState([]);
+  useEffect(() => {
+    if (filtroEst) {
+      matriculaAPI.getCursosPorEstudiante(filtroEst).then(res => {
+        const cursoIds = res.data;
+        setCursosFiltro(cursos.filter(c => cursoIds.includes(c.id)));
+      }).catch(() => setCursosFiltro(cursos));
+    } else {
+      setCursosFiltro(cursos);
+    }
+  }, [filtroEst, cursos]);
 
   const handleCrear = async (e) => {
     e.preventDefault();
@@ -66,7 +104,7 @@ export default function Entregas() {
   const fmtFecha  = (d) => {
     if (!d) return '—';
     const dt = new Date(d);
-    return `${String(dt.getDate()).padStart(2, '0')}-${String(dt.getMonth() + 1).padStart(2, '0')}-${dt.getFullYear()}`;
+    return `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`;
   };
 
   return (
@@ -84,16 +122,12 @@ export default function Entregas() {
             </select>
             <select className="form-select" value={filtroCur} onChange={e => setFiltroCur(e.target.value)}>
               <option value="">Todos los cursos</option>
-              {cursos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              {cursosFiltro.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </select>
             <select className="form-select" value={filtroEstd} onChange={e => setFiltroEstd(e.target.value)}>
               <option value="">Todos los estados</option>
-              <option value="0">Pendiente</option>
               <option value="1">Entregada</option>
               <option value="2">Atrasada</option>
-              <option value="3">Aprobada</option>
-              <option value="4">Rechazada</option>
-              <option value="6">Corregida</option>
             </select>
             <button className="btn btn-primary" onClick={cargar}>Filtrar</button>
           </div>
@@ -113,11 +147,11 @@ export default function Entregas() {
             </select>
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Tarea</label>
+            <label className="form-label">Tarea {form.estudianteId && <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>(solo cursos matriculados)</span>}</label>
             <select className="form-select" required
               value={form.tareaId} onChange={e => setForm(f => ({ ...f, tareaId: e.target.value }))}>
               <option value="">Seleccione tarea…</option>
-              {tareas.map(t => <option key={t.id} value={t.id}>{t.titulo}</option>)}
+              {tareasDisponibles.map(t => <option key={t.id} value={t.id}>{t.titulo} ({getCurso(t.cursoId)})</option>)}
             </select>
           </div>
           <div className="form-group" style={{ marginBottom: 0 }}>
@@ -144,8 +178,8 @@ export default function Entregas() {
                   <thead>
                     <tr>
                       <th>#</th><th>Estudiante</th><th>Tarea</th>
-                      <th>Nota Original</th><th>Nota Final</th><th>Intentos</th><th>Fecha Entrega</th>
-                      <th>Estado</th><th>Historial</th>
+                      <th>Nota Original</th><th>Nota Final</th><th>Fecha Entrega</th>
+                      <th>Estado</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -158,16 +192,8 @@ export default function Entregas() {
                         <td style={{ fontWeight:800, color: e.notaFinal >= 70 ? 'var(--green)' : 'var(--red)' }}>
                           {e.notaFinal}
                         </td>
-                        <td style={{ textAlign:'center' }}>
-                          <span className="badge badge-pendiente">{e.intentos}</span>
-                        </td>
                         <td className="text-sm">{fmtFecha(e.fechaEntrega)}</td>
                         <td><EstadoBadge estado={e.estado} /></td>
-                        <td>
-                          <span className="badge" style={{ background:'rgba(99,102,241,0.12)', color:'var(--accent-primary)' }}>
-                            {e.historial?.length ?? 0} evento(s)
-                          </span>
-                        </td>
                       </tr>
                     ))}
                   </tbody>

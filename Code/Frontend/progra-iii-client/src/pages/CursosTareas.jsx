@@ -1,21 +1,24 @@
 import { useState, useEffect } from 'react';
-import { cursosAPI, tareasAPI } from '../services/api';
+import { cursosAPI, tareasAPI, estudiantesAPI, matriculaAPI } from '../services/api';
 import Swal from 'sweetalert2';
 import { LoadingSpinner, EmptyState, Modal } from '../components/UI';
 
 export default function CursosTareas() {
-  const [cursos,   setCursos]   = useState([]);
-  const [tareas,   setTareas]   = useState([]);
-  const [loading,  setLoading]  = useState(true);
-  const [cursoSel, setCursoSel] = useState(null);
-  const [modal,    setModal]    = useState(null); // 'curso' | 'tarea' | null
-  const [editObj,  setEditObj]  = useState(null);
-  const [form,     setForm]     = useState({});
+  const [cursos,      setCursos]      = useState([]);
+  const [tareas,      setTareas]      = useState([]);
+  const [estudiantes, setEstudiantes] = useState([]);
+  const [loading,     setLoading]     = useState(true);
+  const [cursoSel,    setCursoSel]    = useState(null);
+  const [modal,       setModal]       = useState(null); // 'curso' | 'tarea' | null
+  const [editObj,     setEditObj]     = useState(null);
+  const [form,        setForm]        = useState({});
+  const [matricularEst, setMatricularEst] = useState(false);
+  const [estSeleccionados, setEstSeleccionados] = useState([]);
 
   const cargar = () => {
     setLoading(true);
-    Promise.all([cursosAPI.getAll(), tareasAPI.getAll()])
-      .then(([c, t]) => { setCursos(c.data); setTareas(t.data); })
+    Promise.all([cursosAPI.getAll(), tareasAPI.getAll(), estudiantesAPI.getAll()])
+      .then(([c, t, e]) => { setCursos(c.data); setTareas(t.data); setEstudiantes(e.data); })
       .finally(() => setLoading(false));
   };
 
@@ -32,17 +35,33 @@ export default function CursosTareas() {
   };
 
   // Cursos
-  const abrirCurso = (c = null) => {
+  const abrirCurso = async (c = null) => {
     setEditObj(c);
     setForm(c ? { nombre: c.nombre, descripcion: c.descripcion, creditosMax: c.creditosMax, totalTareasProyectadas: c.totalTareasProyectadas } : { nombre:'', descripcion:'', creditosMax: 4, totalTareasProyectadas: 10 });
+    setMatricularEst(false);
+    setEstSeleccionados([]);
     setModal('curso');
+
+    if (c) {
+      try {
+        const res = await matriculaAPI.getEstudiantesPorCurso(c.id);
+        setEstSeleccionados(res.data);
+        if (res.data.length > 0) setMatricularEst(true);
+      } catch {}
+    }
   };
 
   const submitCurso = async (e) => {
     e.preventDefault();
     try {
-      if (editObj) await cursosAPI.update(editObj.id, { ...form, creditosMax: parseInt(form.creditosMax), totalTareasProyectadas: parseInt(form.totalTareasProyectadas) });
-      else         await cursosAPI.create({ ...form, creditosMax: parseInt(form.creditosMax), totalTareasProyectadas: parseInt(form.totalTareasProyectadas) });
+      const payload = { ...form, creditosMax: parseInt(form.creditosMax), totalTareasProyectadas: parseInt(form.totalTareasProyectadas) };
+      if (matricularEst) {
+        payload.estudianteIds = estSeleccionados;
+      } else {
+        payload.estudianteIds = [];
+      }
+      if (editObj) await cursosAPI.update(editObj.id, payload);
+      else         await cursosAPI.create(payload);
       setModal(null); cargar(); showAlert('success', editObj ? 'Curso actualizado.' : 'Curso creado.');
     } catch { showAlert('error', 'Error al guardar el curso.'); }
   };
@@ -106,7 +125,7 @@ export default function CursosTareas() {
   const fmtFecha = (d) => {
     if (!d) return '—';
     const dt = new Date(d);
-    return `${String(dt.getDate()).padStart(2, '0')}-${String(dt.getMonth() + 1).padStart(2, '0')}-${dt.getFullYear()}`;
+    return `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`;
   };
 
   const esAtrasada = (d) => d && new Date(d) < new Date();
@@ -219,6 +238,53 @@ export default function CursosTareas() {
                 <input className="form-input" type="number" min="1" max="50" required
                   value={form.totalTareasProyectadas || 10} onChange={e => setForm(f => ({ ...f, totalTareasProyectadas: e.target.value }))} />
               </div>
+            </div>
+
+            {/* Sección de matrícula */}
+            <div className="form-group" style={{ marginTop: 8 }}>
+              <label className="form-label" style={{ marginBottom: 10 }}>👥 ¿Desea matricular estudiantes?</label>
+              <div style={{ display: 'flex', gap: 10, marginBottom: matricularEst ? 12 : 0 }}>
+                <button type="button" className={`btn btn-sm ${matricularEst ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setMatricularEst(true)}>Sí</button>
+                <button type="button" className={`btn btn-sm ${!matricularEst ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => { setMatricularEst(false); setEstSeleccionados([]); }}>No</button>
+              </div>
+
+              {matricularEst && (
+                estudiantes.length === 0 ? (
+                  <div style={{ color: 'var(--text-muted)', fontStyle: 'italic', fontSize: '0.85rem' }}>
+                    No hay estudiantes registrados.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {estudiantes.map(est => (
+                      <label key={est.id} style={{
+                        display: 'flex', alignItems: 'center', gap: 10,
+                        padding: '10px 14px',
+                        borderRadius: 'var(--radius-sm)',
+                        background: estSeleccionados.includes(est.id) ? 'var(--accent-light)' : 'var(--bg-card-hover)',
+                        border: estSeleccionados.includes(est.id) ? '1px solid var(--border-accent)' : '1px solid var(--border)',
+                        cursor: 'pointer',
+                        transition: 'var(--transition)',
+                      }}>
+                        <input type="checkbox"
+                          checked={estSeleccionados.includes(est.id)}
+                          onChange={() => {
+                            setEstSeleccionados(prev =>
+                              prev.includes(est.id) ? prev.filter(id => id !== est.id) : [...prev, est.id]
+                            );
+                          }}
+                          style={{ accentColor: 'var(--accent-primary)', width: 18, height: 18 }}
+                        />
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>{est.nombre}</div>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{est.email} · {est.carrera}</div>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                )
+              )}
             </div>
           </form>
         </Modal>

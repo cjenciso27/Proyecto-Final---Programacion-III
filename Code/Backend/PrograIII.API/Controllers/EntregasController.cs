@@ -56,14 +56,6 @@ public class EntregasController : ControllerBase
         }
     }
 
-    [HttpPut("{id}/estado")]
-    public IActionResult CambiarEstado(int id, [FromBody] CambiarEstadoDto dto)
-    {
-        var (exito, mensaje) = _entregaSystem.CambiarEstado(id, dto.NuevoEstado);
-        if (exito) return Ok(new MensajeRespuesta(0, mensaje));
-        return Ok(new MensajeRespuesta(-1, mensaje));
-    }
-
     [HttpGet("filtrar")]
     public IActionResult Filtrar([FromQuery] int? estudianteId, [FromQuery] int? cursoId, [FromQuery] EstadoEntrega? estado)
     {
@@ -80,4 +72,3 @@ public class EntregasController : ControllerBase
 }
 
 public record CrearEntregaDto(int TareaId, int EstudianteId, double PuntajeObtenido);
-public record CambiarEstadoDto(EstadoEntrega NuevoEstado);

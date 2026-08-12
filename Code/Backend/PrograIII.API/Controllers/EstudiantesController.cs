@@ -29,17 +29,21 @@ public class EstudiantesController : ControllerBase
     {
         try
         {
-            var nuevo = _estudianteSystem.Crear(dto.Nombre, dto.Email, dto.Carrera);
+            var nuevo = _estudianteSystem.Crear(dto.Nombre, dto.Email, dto.Carrera, dto.CursoIds);
             return CreatedAtAction(nameof(GetById), new { id = nuevo.Id }, nuevo);
         }
         catch (InvalidOperationException ex) { return Conflict(ex.Message); }
     }
 
     [HttpPut("{id}")]
-    public IActionResult Update(int id, [FromBody] CrearEstudianteDto dto)
+    public IActionResult Update(int id, [FromBody] ActualizarEstudianteDto dto)
     {
-        bool ok = _estudianteSystem.Actualizar(id, dto.Nombre, dto.Email, dto.Carrera);
-        return ok ? NoContent() : NotFound($"Estudiante {id} no encontrado.");
+        try
+        {
+            bool ok = _estudianteSystem.Actualizar(id, dto.Nombre, dto.Email, dto.Carrera, dto.CursoIds);
+            return ok ? NoContent() : NotFound($"Estudiante {id} no encontrado.");
+        }
+        catch (InvalidOperationException ex) { return Conflict(ex.Message); }
     }
 
     [HttpDelete("{id}")]
@@ -50,4 +54,5 @@ public class EstudiantesController : ControllerBase
     }
 }
 
-public record CrearEstudianteDto(string Nombre, string Email, string Carrera);
+public record CrearEstudianteDto(string Nombre, string Email, string Carrera, List<int> CursoIds);
+public record ActualizarEstudianteDto(string Nombre, string Email, string Carrera, List<int> CursoIds);
