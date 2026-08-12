@@ -3,6 +3,12 @@ import { cumplimientoAPI, cursosAPI, estudiantesAPI, matriculaAPI, tareasAPI } f
 import Swal from 'sweetalert2';
 import { LoadingSpinner, ProgressBar } from '../components/UI';
 
+const fmtFecha = (v) => {
+  if (!v) return '—';
+  const d = new Date(v);
+  return isNaN(d) ? '—' : d.toLocaleDateString('es-CR');
+};
+
 export default function CumplimientoAcademico() {
   const [cursos,      setCursos]      = useState([]);
   const [estudiantes, setEstudiantes] = useState([]);
